@@ -8,6 +8,17 @@ WORKERS = {
     "tuwel": "tuwel_github_worker.py",
 }
 
+PUSH_ERRORS = {
+    10: "Missing or invalid VAPID configuration.",
+    11: "Private VAPID key could not be loaded.",
+    12: "Could not fetch pending reminders from Studia.",
+    13: "At least one push subscription is expired or no longer exists (404/410).",
+    14: "Push service rejected authorization (401/403); check VAPID key and subscription.",
+    15: "Temporary network error or push service rate limit.",
+    16: "Push delivery failed for another reason.",
+    17: "Could not acknowledge delivered reminders to Studia.",
+}
+
 def main():
     if len(sys.argv) != 2 or sys.argv[1] not in WORKERS:
         return 2
@@ -20,6 +31,9 @@ def main():
             timeout=360,
             check=False,
         )
+        if name == "push" and result.returncode in PUSH_ERRORS:
+            print("push: " + PUSH_ERRORS[result.returncode], flush=True)
+            return 1
         if result.returncode == 0:
             print(f"{name}: worker completed successfully.", flush=True)
             return 0
