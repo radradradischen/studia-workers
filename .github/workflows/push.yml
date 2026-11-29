@@ -1,0 +1,55 @@
+name: Studia Workers
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Worker to execute (all for initial testing)'
+        required: false
+        type: choice
+        default: all
+        options:
+          - all
+          - push
+          - tuwel
+          - tiss
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studia-${{ inputs.mode }}
+  cancel-in-progress: false
+
+jobs:
+  workers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install push dependency
+        if: ${{ inputs.mode == 'all' || inputs.mode == 'push' }}
+        run: python -m pip install --disable-pip-version-check pywebpush==2.0.3
+      - name: Send due reminders
+        if: ${{ inputs.mode == 'all' || inputs.mode == 'push' }}
+        run: python run_worker.py push
+        env:
+          STUDIA_URL: ${{ secrets.STUDIA_URL }}
+          PUSH_WORKER_SECRET: ${{ secrets.PUSH_WORKER_SECRET }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+      - name: Sync TUwel assignments
+        if: ${{ !cancelled() && (inputs.mode == 'all' || inputs.mode == 'tuwel') }}
+        run: python run_worker.py tuwel
+        env:
+          STUDIA_URL: ${{ secrets.STUDIA_URL }}
+          PUSH_WORKER_SECRET: ${{ secrets.PUSH_WORKER_SECRET }}
+      - name: Sync TISS calendars
+        if: ${{ !cancelled() && (inputs.mode == 'all' || inputs.mode == 'tiss') }}
+        run: python run_worker.py tiss
+        env:
+          STUDIA_URL: ${{ secrets.STUDIA_URL }}
+          PUSH_WORKER_SECRET: ${{ secrets.PUSH_WORKER_SECRET }}
