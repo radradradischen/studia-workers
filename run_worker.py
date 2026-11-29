@@ -31,6 +31,11 @@ def main():
             timeout=360,
             check=False,
         )
+        # Expired subscriptions are permanent failures for individual devices,
+        # not a failure of the worker itself. Never acknowledge them as sent.
+        if name == "push" and result.returncode == 13:
+            print("::warning::push: Expired or missing subscriptions (404/410) skipped. Delivery to those devices is not confirmed.", flush=True)
+            return 0
         if name == "push" and result.returncode in PUSH_ERRORS:
             print("push: " + PUSH_ERRORS[result.returncode], flush=True)
             return 1
